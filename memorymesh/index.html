@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MemoryMesh — Your thoughts, connected</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+
+  <style>
+    /* ── Variables ─────────────────────────────────────────────────── */
+    :root {
+      --bg: #0a0811;
+      --bg2: #110e1c;
+      --surface: #1a1530;
+      --surface2: #221d3a;
+      --border: rgba(160, 130, 255, 0.15);
+      --text: #e2d9ff;
+      --text-dim: rgba(180, 165, 230, 0.6);
+      --accent: #81ecc7;
+      --accent2: #b48aff;
+      --accent3: #ff8acd;
+      --glow: rgba(129, 236, 199, 0.15);
+      --font-heading: 'Syne', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+      --radius: 10px;
+      --transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* ── Reset ─────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font-mono); }
+
+    /* ── Layout ─────────────────────────────────────────────────────── */
+    #app { display: grid; grid-template-columns: 320px 1fr; grid-template-rows: 100vh; height: 100vh; }
+
+    /* ── Sidebar ────────────────────────────────────────────────────── */
+    #sidebar {
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      z-index: 10;
+    }
+
+    #sidebar::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at top, rgba(129,236,199,0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .sidebar-header {
+      padding: 24px 20px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: var(--font-heading);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .tagline {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+    }
+
+    /* Note input */
+    .input-area {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      padding: 12px 14px;
+      resize: none;
+      min-height: 90px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      outline: none;
+    }
+    textarea::placeholder { color: var(--text-dim); }
+    textarea:focus {
+      border-color: rgba(129,236,199,0.4);
+      box-shadow: 0 0 0 3px rgba(129,236,199,0.08);
+    }
+
+    .input-controls { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+
+    button {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 8px 14px;
+      transition: all var(--transition);
+      letter-spacing: 0.3px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg);
+      font-weight: 500;
+      flex: 1;
+    }
+    .btn-primary:hover { background: #a0f5d7; transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .btn-ghost:hover { border-color: rgba(180,138,255,0.5); color: var(--accent2); }
+
+    /* Status bar */
+    #status {
+      padding: 8px 20px;
+      font-size: 10.5px;
+      color: var(--text-dim);
+      min-height: 32px;
+      border-bottom: 1px solid var(--border);
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Search */
+    .search-wrap {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .search-wrap input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+    .search-wrap input:focus { border-color: rgba(180,138,255,0.4); }
+    .search-wrap input::placeholder { color: var(--text-dim); }
+
+    /* Node list */
+    #node-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--surface2) transparent;
+    }
+
+    .node-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background var(--transition);
+      margin-bottom: 4px;
+      border: 1px solid transparent;
+      position: relative;
+    }
+    .node-item:hover { background: var(--surface); border-color: var(--border); }
+    .node-item.active { background: var(--surface2); border-color: rgba(129,236,199,0.25); }
+
+    .node-text {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .node-meta {
+      font-size: 10px;
+      color: var(--text-dim);
+      display: flex;
+      gap: 8px;
+    }
+    .node-badge {
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 20px;
+      background: var(--surface2);
+    }
+    .node-badge.ai { background: rgba(129,236,199,0.12); color: var(--accent); }
+
+    .node-delete {
+      position: absolute;
+      top: 8px; right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity var(--transition), color var(--transition);
+    }
+    .node-item:hover .node-delete { opacity: 1; }
+    .node-delete:hover { color: var(--accent3); }
+
+    /* Sidebar footer */
+    .sidebar-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stat-chip {
+      font-size: 10px;
+      color: var(--text-dim);
+      background: var(--surface);
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+    .stat-chip span { color: var(--accent2); font-weight: 500; }
+
+    /* ── Settings modal ─────────────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      width: min(440px, 90vw);
+      position: relative;
+    }
+    .modal h2 {
+      font-family: var(--font-heading);
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .modal p { font-size: 12px; color: var(--text-dim); margin-bottom: 18px; line-height: 1.6; }
+    .modal label { font-size: 11.5px; color: var(--text-dim); display: block; margin-bottom: 6px; }
+    .modal input[type="text"], .modal input[type="password"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      padding: 10px 14px;
+      outline: none;
+      margin-bottom: 16px;
+      transition: border-color var(--transition);
+    }
+    .modal input:focus { border-color: rgba(129,236,199,0.4); }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+    .modal-close { position: absolute; top: 16px; right: 16px; }
+
+    /* ── Canvas area ────────────────────────────────────────────────── */
+    #canvas-wrap {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    #canvas-wrap::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 20% 30%, rgba(180,138,255,0.04) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 70%, rgba(129,236,199,0.04) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Canvas empty state */
+    #empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      pointer-events: none;
+      gap: 12px;
+      transition: opacity var(--transition);
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      opacity: 0.3;
+    }
+    .empty-title {
+      font-family: var(--font-heading);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-dim);
+      opacity: 0.5;
+    }
+    .empty-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      opacity: 0.4;
+      text-align: center;
+      max-width: 280px;
+      line-height: 1.6;
+    }
+
+    /* ── Tooltip ────────────────────────────────────────────────────── */
+    #tooltip {
+      position: fixed;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      max-width: 260px;
+      line-height: 1.5;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0;
+      transition: opacity 150ms;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    #tooltip.visible { opacity: 1; }
+    .tooltip-title { font-weight: 500; margin-bottom: 4px; }
+    .tooltip-connections { font-size: 10.5px; color: var(--text-dim); }
+    .tooltip-conn-item { padding: 2px 0; }
+    .tooltip-conn-item::before { content: '↗ '; color: var(--accent); }
+
+    /* ── Top bar ────────────────────────────────────────────────────── */
+    #topbar {
+      position: absolute;
+      top: 16px; right: 16px;
+      z-index: 5;
+      display: flex;
+      gap: 8px;
+    }
+    .topbar-btn {
+      background: rgba(26, 21, 48, 0.85);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      color: var(--text-dim);
+      font-size: 11px;
+      padding: 7px 14px;
+      border-radius: 6px;
+    }
+    .topbar-btn:hover { color: var(--text); border-color: rgba(180,138,255,0.4); }
+
+    /* ── Legend ─────────────────────────────────────────────────────── */
+    #legend {
+      position: absolute;
+      bottom: 16px; right: 16px;
+      z-index: 5;
+      background: rgba(17,14,28,0.8);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 10px;
+      color: var(--text-dim);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .legend-line {
+      width: 24px; height: 2px;
+      border-radius: 1px;
+    }
+    .legend-line.ai { background: #81ecc7; }
+    .legend-line.keyword { background: #b48aff; }
+
+    /* ── Selected node panel ────────────────────────────────────────── */
+    #selected-panel {
+      position: absolute;
+      bottom: 16px; left: 16px;
+      z-index: 5;
+      background: rgba(17,14,28,0.9);
+      border: 1px solid rgba(129,236,199,0.25);
+      backdrop-filter: blur(12px);
+      border-radius: 10px;
+      padding: 14px 16px;
+      max-width: 280px;
+      display: none;
+    }
+    #selected-panel.visible { display: block; }
+    .sp-label { font-size: 9.5px; color: var(--accent); letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 6px; }
+    .sp-text { font-size: 12.5px; line-height: 1.6; margin-bottom: 10px; }
+    .sp-connections { font-size: 11px; color: var(--text-dim); }
+    .sp-conn { display: flex; gap: 6px; margin-top: 4px; }
+    .sp-conn::before { content: '—'; color: var(--accent2); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 2px; }
+
+    /* ── Sample notes ────────────────────────────────────────────────── */
+    .sample-btn {
+      font-size: 10.5px;
+      color: var(--accent2);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .sample-btn:hover { color: var(--accent); }
+
+    @media (max-width: 700px) {
+      #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      #sidebar { height: auto; max-height: 50vh; }
+      #canvas-wrap { height: 50vh; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <!-- ── Sidebar ── -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">MemoryMesh</div>
+      <div class="tagline">Your thoughts, connected by AI</div>
+    </div>
+
+    <div class="input-area">
+      <textarea id="note-input" placeholder="Write an atomic thought, idea, or observation…" rows="3"></textarea>
+      <div class="input-controls">
+        <button class="btn-primary" id="add-btn">+ Add Note</button>
+        <button class="btn-ghost" id="settings-btn" title="Settings">⚙</button>
+      </div>
+      <div style="margin-top:8px; font-size:10px; color: var(--text-dim)">
+        Try: <button class="sample-btn" onclick="loadSamples()">load sample notes</button>
+      </div>
+    </div>
+
+    <div id="status">Ready — enter a note above</div>
+
+    <div class="search-wrap">
+      <input type="text" id="search-input" placeholder="Search notes…" />
+    </div>
+
+    <div id="node-list"></div>
+
+    <div class="sidebar-footer">
+      <div class="stat-chip">Notes: <span id="stat-nodes">0</span></div>
+      <div class="stat-chip">Links: <span id="stat-edges">0</span></div>
+      <button class="btn-ghost" id="clear-btn" style="font-size:10px;padding:5px 10px;">Clear all</button>
+      <button class="btn-ghost" id="export-btn" style="font-size:10px;padding:5px 10px;">Export</button>
+    </div>
+  </aside>
+
+  <!-- ── Canvas ── -->
+  <main id="canvas-wrap">
+    <canvas id="graph-canvas"></canvas>
+
+    <div id="empty-state">
+      <div class="empty-icon">🧠</div>
+      <div class="empty-title">Your graph is empty</div>
+      <div class="empty-sub">Add notes on the left. AI will discover connections and weave them into a living knowledge graph.</div>
+    </div>
+
+    <div id="topbar">
+      <button class="topbar-btn" id="fit-btn">⊹ Fit</button>
+      <button class="topbar-btn" id="shuffle-btn">↺ Reshuffle</button>
+    </div>
+
+    <div id="legend">
+      <div class="legend-item"><div class="legend-line ai"></div> AI connection</div>
+      <div class="legend-item"><div class="legend-line keyword"></div> Keyword match</div>
+    </div>
+
+    <div id="selected-panel">
+      <div class="sp-label">Selected Note</div>
+      <div class="sp-text" id="sp-text"></div>
+      <div class="sp-connections" id="sp-connections"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ── Tooltip ── -->
+<div id="tooltip">
+  <div class="tooltip-title" id="tt-title"></div>
+  <div class="tooltip-connections" id="tt-connections"></div>
+</div>
+
+<!-- ── Settings Modal ── -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <button class="btn-ghost modal-close" onclick="closeSettings()">✕</button>
+    <h2>Settings</h2>
+    <p>Add your Anthropic API key to enable AI-powered connection discovery. Without a key, MemoryMesh uses keyword matching.</p>
+    <label>Anthropic API Key</label>
+    <input type="password" id="api-key-input" placeholder="sk-ant-…" />
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeSettings()">Cancel</button>
+      <button class="btn-primary" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── App ── -->
+<script type="module">
+  import { MemoryGraph } from './src/graph.js';
+  import { AIEngine } from './src/ai-engine.js';
+  import { GraphRenderer } from './src/renderer.js';
+
+  // ── Bootstrap ──────────────────────────────────────────────────────────────
+  const graph = new MemoryGraph();
+  const ai = new AIEngine({
+    apiKey: localStorage.getItem('memorymesh:apikey') ?? null,
+    onStatus: (msg) => { document.getElementById('status').textContent = msg; },
+  });
+
+  const canvas = document.getElementById('graph-canvas');
+  const renderer = new GraphRenderer(canvas, graph);
+
+  // Expose for sample button
+  window._graph = graph;
+  window._ai = ai;
+  window._renderer = renderer;
+
+  // ── Sync & render ──────────────────────────────────────────────────────────
+  function fullSync() {
+    renderer.sync();
+    renderList();
+    updateStats();
+    updateEmptyState();
+  }
+
+  function updateEmptyState() {
+    document.getElementById('empty-state').style.opacity =
+      graph.getNodes().length === 0 ? '1' : '0';
+  }
+
+  function updateStats() {
+    document.getElementById('stat-nodes').textContent = graph.getNodes().length;
+    document.getElementById('stat-edges').textContent = graph.getEdges().length;
+  }
+
+  // ── Node list render ───────────────────────────────────────────────────────
+  let filterQuery = '';
+  function renderList() {
+    const list = document.getElementById('node-list');
+    const nodes = filterQuery ? graph.search(filterQuery) : graph.getNodes().slice().reverse();
+    list.innerHTML = '';
+
+    for (const node of nodes) {
+      const neighbors = graph.neighbors(node.id);
+      const aiEdges = graph.getEdges().filter(e =>
+        (e.id1 === node.id || e.id2 === node.id) && e.source === 'ai'
+      );
+
+      const div = document.createElement('div');
+      div.className = 'node-item';
+      div.dataset.id = node.id;
+      div.innerHTML = `
+        <div class="node-text">${escHtml(node.text)}</div>
+        <div class="node-meta">
+          <span class="node-badge">${neighbors.length} link${neighbors.length !== 1 ? 's' : ''}</span>
+          ${aiEdges.length ? `<span class="node-badge ai">✦ AI</span>` : ''}
+          <span style="margin-left:auto;font-size:9.5px">${timeAgo(node.createdAt)}</span>
+        </div>
+        <button class="node-delete" data-id="${node.id}" title="Remove">×</button>
+      `;
+      div.addEventListener('click', (e) => {
+        if (e.target.classList.contains('node-delete')) return;
+        selectNode(node.id);
+      });
+      div.querySelector('.node-delete').addEventListener('click', (e) => {
+        e.stopPropagation();
+        graph.removeNode(node.id);
+        fullSync();
+      });
+      list.appendChild(div);
+    }
+  }
+
+  // ── Add note flow ──────────────────────────────────────────────────────────
+  let processing = false;
+
+  async function addNote() {
+    const input = document.getElementById('note-input');
+    const text = input.value.trim();
+    if (!text || processing) return;
+
+    processing = true;
+    document.getElementById('add-btn').disabled = true;
+
+    const node = graph.addNote(text);
+    input.value = '';
+    fullSync();
+
+    const existingNodes = graph.getNodes().filter(n => n.id !== node.id);
+    if (existingNodes.length > 0) {
+      try {
+        const connections = await ai.findConnections(node, existingNodes);
+        for (const conn of connections) {
+          graph.addEdge(node.id, conn.targetId, {
+            strength: conn.strength,
+            reason: conn.reason,
+            source: conn.source,
+          });
+        }
+        fullSync();
+        document.getElementById('status').textContent =
+          connections.length
+            ? `✅ Found ${connections.length} connection${connections.length !== 1 ? 's' : ''} for this note`
+            : '💭 No connections found for this note';
+      } catch (e) {
+        document.getElementById('status').textContent = `⚠️ ${e.message}`;
+      }
+    } else {
+      document.getElementById('status').textContent = '✅ First note added — add more to discover connections';
+    }
+
+    processing = false;
+    document.getElementById('add-btn').disabled = false;
+  }
+
+  // ── Node selection ─────────────────────────────────────────────────────────
+  function selectNode(id) {
+    const node = graph.getNodes().find(n => n.id === id);
+    if (!node) return;
+
+    renderer.highlight(id);
+
+    // Update sidebar active
+    document.querySelectorAll('.node-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.id === id);
+    });
+
+    // Show selected panel
+    const panel = document.getElementById('selected-panel');
+    const neighbors = graph.neighbors(id);
+    const edges = graph.getEdges().filter(e => e.id1 === id || e.id2 === id);
+
+    document.getElementById('sp-text').textContent = node.text;
+
+    const connHtml = neighbors.length
+      ? neighbors.map(nb => {
+          const edge = edges.find(e => e.id1 === nb.id || e.id2 === nb.id);
+          return `<div class="sp-conn" title="${escHtml(edge?.reason ?? '')}">${escHtml(nb.text.slice(0, 50))}${nb.text.length > 50 ? '…' : ''}</div>`;
+        }).join('')
+      : '<div style="color:var(--text-dim);font-size:11px">No connections yet</div>';
+
+    document.getElementById('sp-connections').innerHTML = connHtml;
+    panel.classList.add('visible');
+  }
+
+  canvas.addEventListener('node:select', (e) => {
+    if (e.detail) selectNode(e.detail.id);
+    else {
+      renderer.clearHighlight();
+      document.getElementById('selected-panel').classList.remove('visible');
+      document.querySelectorAll('.node-item').forEach(el => el.classList.remove('active'));
+    }
+  });
+
+  // ── Controls ───────────────────────────────────────────────────────────────
+  document.getElementById('add-btn').addEventListener('click', addNote);
+  document.getElementById('note-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) addNote();
+  });
+
+  document.getElementById('search-input').addEventListener('input', e => {
+    filterQuery = e.target.value.trim();
+    renderList();
+  });
+
+  document.getElementById('clear-btn').addEventListener('click', () => {
+    if (confirm('Clear all notes and connections?')) {
+      graph.clear();
+      renderer.clearHighlight();
+      document.getElementById('selected-panel').classList.remove('visible');
+      fullSync();
+      document.getElementById('status').textContent = 'Graph cleared';
+    }
+  });
+
+  document.getElementById('export-btn').addEventListener('click', () => {
+    const json = graph.export();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'memorymesh-export.json'; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('fit-btn').addEventListener('click', () => {
+    renderer.transform = { x: 0, y: 0, k: 1 };
+    renderer._render();
+  });
+
+  document.getElementById('shuffle-btn').addEventListener('click', () => {
+    renderer._buildSimulation();
+  });
+
+  document.getElementById('settings-btn').addEventListener('click', openSettings);
+
+  // ── Settings ───────────────────────────────────────────────────────────────
+  window.openSettings = () => {
+    document.getElementById('api-key-input').value = localStorage.getItem('memorymesh:apikey') ?? '';
+    document.getElementById('settings-modal').classList.add('open');
+  };
+  window.closeSettings = () => {
+    document.getElementById('settings-modal').classList.remove('open');
+  };
+  window.saveSettings = () => {
+    const key = document.getElementById('api-key-input').value.trim();
+    localStorage.setItem('memorymesh:apikey', key);
+    ai.setApiKey(key);
+    closeSettings();
+    document.getElementById('status').textContent = key
+      ? '🔑 API key saved — AI connections enabled'
+      : '🔑 API key cleared — using keyword matching';
+  };
+
+  // ── Sample notes ──────────────────────────────────────────────────────────
+  const SAMPLES = [
+    "The mitochondria generates ATP through oxidative phosphorylation",
+    "Sleep deprivation impairs memory consolidation",
+    "Neurons that fire together wire together — Hebb's rule",
+    "The gut microbiome influences mood via the vagus nerve",
+    "REM sleep is when the brain replays memories for consolidation",
+    "Exercise increases BDNF, promoting neuroplasticity",
+    "Meditation reduces cortisol and improves prefrontal cortex activity",
+    "Caffeine blocks adenosine receptors, delaying sleep pressure",
+    "Cold exposure activates brown adipose tissue, increasing mitochondrial density",
+    "The default mode network is active during mind-wandering and creativity",
+  ];
+
+  window.loadSamples = async () => {
+    if (graph.getNodes().length > 0) {
+      if (!confirm('Replace existing notes with samples?')) return;
+      graph.clear();
+    }
+    document.getElementById('status').textContent = '⏳ Loading sample notes…';
+    for (const text of SAMPLES) {
+      const input = document.getElementById('note-input');
+      input.value = text;
+      await addNote();
+      await sleep(400);
+    }
+  };
+
+  // ── Tooltip via canvas hover ───────────────────────────────────────────────
+  canvas.addEventListener('mousemove', (e) => {
+    const tt = document.getElementById('tooltip');
+    // Find hovered node via renderer
+    const wp = renderer._worldPos(e.clientX, e.clientY);
+    const node = renderer._nodeAt(wp.x, wp.y);
+
+    if (node) {
+      const neighbors = graph.neighbors(node.id);
+      document.getElementById('tt-title').textContent = node.text;
+      document.getElementById('tt-connections').innerHTML = neighbors
+        .slice(0, 3)
+        .map(n => `<div class="tooltip-conn-item">${escHtml(n.text.slice(0, 45))}${n.text.length > 45 ? '…' : ''}</div>`)
+        .join('');
+      tt.style.left = `${e.clientX + 14}px`;
+      tt.style.top = `${e.clientY - 10}px`;
+      tt.classList.add('visible');
+    } else {
+      tt.classList.remove('visible');
+    }
+  });
+  canvas.addEventListener('mouseleave', () => {
+    document.getElementById('tooltip').classList.remove('visible');
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function timeAgo(iso) {
+    const sec = (Date.now() - new Date(iso)) / 1000;
+    if (sec < 60) return 'just now';
+    if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+    if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+    return `${Math.floor(sec / 86400)}d ago`;
+  }
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  fullSync();
+  document.getElementById('status').textContent = graph.getNodes().length
+    ? `✅ Loaded ${graph.getNodes().length} notes from storage`
+    : 'Ready — enter a note above, or load samples';
+</script>
+
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "memorymesh",
+  "version": "1.0.0",
+  "description": "AI-powered knowledge graph — your thoughts, connected",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve . --single",
+    "dev": "npx serve . --single --listen 3000"
+  },
+  "keywords": ["knowledge-graph", "ai", "notes", "d3", "claude"],
+  "license": "MIT",
+  "engines": { "node": ">=16" }
+}
